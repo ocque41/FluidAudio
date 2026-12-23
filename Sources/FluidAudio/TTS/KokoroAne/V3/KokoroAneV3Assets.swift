@@ -249,6 +249,18 @@ enum KokoroAneV3Assets {
     /// frame, no fixed cost, M5 Pro).
     static let bucketPairs = [100, 120, 140, 160, 180, 200, 240]
 
+    /// The pairs the folded route fetches and insists on. A request takes the smallest one that holds it, so fewer pairs
+    /// cost up to 0.26 ms for each frame of difference and save 78.6 MB each.
+    static let servedPairs = [120, 180, 240]
+
+    /// False for a decoder or fold package of a pair that is not served.
+    static func isServed(_ path: String) -> Bool {
+        !bucketPairs.contains { bucket in
+            !servedPairs.contains(bucket)
+                && (path.hasPrefix("decoder/KokoroDecoderPre_\(bucket).") || path.hasPrefix("fold/KokoroGeneratorFold_\(bucket)."))
+        }
+    }
+
     /// The fold packages the English manifest pins at ``revision``, one per bucket in ``bucketPairs``.
     static let foldPackages = bucketPairs.map { "fold/KokoroGeneratorFold_\($0)" }
 
@@ -288,7 +300,7 @@ enum KokoroAneV3Assets {
             })
         else { throw KokoroAneError.downloadFailed("Incomplete v3 manifest") }
         if fastVocoder { return selected.filter { !isFoldedGeneratorFile($0.path) } }
-        if foldedGenerator { return selected.filter { !isSourceGeneratorFile($0.path) } }
+        if foldedGenerator { return selected.filter { !isSourceGeneratorFile($0.path) && isServed($0.path) } }
         return selected.filter { !isFastVocoderFile($0.path) && !isFoldedGeneratorFile($0.path) }
     }
 
